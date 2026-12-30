@@ -41,7 +41,21 @@ public class MainActivity extends Activity {
         requestPermissions(new String[]{
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_CONTACTS}, 1);
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.POST_NOTIFICATIONS}, 1);
+        startJulie();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        super.onRequestPermissionsResult(rc, p, g);
+        startJulie();
+    }
+
+    void startJulie() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startForegroundService(new Intent(this, JulieService.class));
+        }
     }
 
     void listen() {
