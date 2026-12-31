@@ -26,21 +26,32 @@ import java.util.Locale;
 public class JulieService extends Service {
     SpeechRecognizer sr;
     TextToSpeech tts;
+    NotificationManager nm;
     Handler h = new Handler(Looper.getMainLooper());
     boolean awake = false;
     long muteUntil = 0;
+    String[] wakes = {"julie", "juli", "julia", "july", "jooli", "joli", "जूली"};
 
     @Override
     public IBinder onBind(Intent i) { return null; }
 
-    @Override
-    public int onStartCommand(Intent i, int f, int id) {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("julie", "Julie", NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(this, "julie")
+    Notification build(String text) {
+        return new Notification.Builder(this, "julie")
             .setContentTitle("Julie sun rahi hai")
+            .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .build();
+    }
+
+    void show(String text) {
+        nm.notify(1, build(text));
+    }
+
+    @Override
+    public int onStartCommand(Intent i, int f, int id) {
+        nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("julie", "Julie", NotificationManager.IMPORTANCE_LOW));
+        Notification n = build("shuru ho rahi hai");
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
@@ -54,16 +65,25 @@ public class JulieService extends Service {
     }
 
     void listen() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            show("Speech service nahi mili");
+            return;
+        }
         if (sr != null) sr.destroy();
         sr = SpeechRecognizer.createSpeechRecognizer(this);
         sr.setRecognitionListener(new RecognitionListener() {
             public void onResults(Bundle b) {
                 ArrayList<String> a = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (a != null && !a.isEmpty()) handle(a.get(0));
-                h.postDelayed(() -> listen(), 1000);
+                if (a != null && !a.isEmpty()) {
+                    show("Suna: " + a.get(0));
+                    handle(a.get(0));
+                }
+                h.postDelayed(() -> listen(), 300);
             }
-            public void onError(int e) { h.postDelayed(() -> listen(), 1500); }
+            public void onError(int e) {
+                long wait = (e == 8) ? 2000 : 600;
+                h.postDelayed(() -> listen(), wait);
+            }
             public void onReadyForSpeech(Bundle b) {}
             public void onBeginningOfSpeech() {}
             public void onRmsChanged(float v) {}
@@ -75,6 +95,8 @@ public class JulieService extends Service {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
         sr.startListening(i);
     }
 
@@ -107,9 +129,13 @@ public class JulieService extends Service {
     void handle(String x) {
         if (System.currentTimeMillis() < muteUntil) return;
         String low = x.toLowerCase(Locale.ROOT);
+        String w = null;
+        for (String k : wakes) {
+            if (low.contains(k)) { w = k; break; }
+        }
         String rest;
-        if (low.contains("julie")) {
-            rest = low.replace("julie", " ").trim();
+        if (w != null) {
+            rest = low.replace(w, " ").trim();
         } else if (awake) {
             rest = low.trim();
         } else {
