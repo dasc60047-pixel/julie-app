@@ -10,7 +10,7 @@ public class JulieAccess extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (System.currentTimeMillis() > armedUntil) return;
-        AccessibilityNodeInfo root = getRootInActivity();
+        AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         if (tapFirst(root)) armedUntil = 0;
     }
